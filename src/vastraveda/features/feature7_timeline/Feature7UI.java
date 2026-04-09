@@ -2,33 +2,14 @@ package vastraveda.features.feature7_timeline;
 
 import vastraveda.core.utils.BaseUI;
 import vastraveda.core.utils.Feature;
-import vastraveda.core.data.DataStore;
 import vastraveda.core.models.ClothingItem;
 import javax.swing.*;
 import java.awt.*;
 import java.util.List;
 
-/**
- * ╔══════════════════════════════════════════════════════════════════╗
- * ║  FEATURE 7 — Historical Timeline                                   ║
- * ║  CONTRIBUTOR: Your Name (@github_handle)                         ║
- * ╠══════════════════════════════════════════════════════════════════╣
- * ║  📋 WHAT TO BUILD:                                              ║
- * ║  • Vertical scrollable timeline of 5+ Indian clothing eras.  ║
- * ║  • Left: JList era selector. Right: JScrollPane with stacked era cards.║
- * ║  • Each card: era name, time period, description + matching DataStore items.║
- * ║  • Match items using item.getEra() field. Color-accent each era card.║
- * ║  • See README.md in this folder for era data, colors, and layout.║
- * ╠══════════════════════════════════════════════════════════════════╣
- * ║  📁 ONLY MODIFY THESE FILES IN THIS FOLDER:                     ║
- * ║     Feature7UI.java       ← Your Swing UI code here              ║
- * ║     Feature7Service.java  ← Your data/logic here                ║
- * ║     README.md               ← Full spec + layout diagram        ║
- * ╚══════════════════════════════════════════════════════════════════╝
- */
 public class Feature7UI extends BaseUI implements Feature {
-
     private final Feature7Service service = new Feature7Service();
+    private final JPanel timelinePanel = new JPanel();
 
     public Feature7UI() {
         super("Historical Timeline");
@@ -42,42 +23,71 @@ public class Feature7UI extends BaseUI implements Feature {
 
     private void buildUI() {
         setLayout(new BorderLayout());
-        add(createHeader("📜  Historical Timeline", "Explore the evolution of Indian clothing across centuries."), BorderLayout.NORTH);
+        add(createHeader("📜 Historical Timeline", "Evolution of Indian Clothing"), BorderLayout.NORTH);
 
-        JPanel content = new JPanel(new BorderLayout());
-        content.setBackground(COLOR_BG);
-        content.setBorder(BorderFactory.createEmptyBorder(20, 24, 20, 24));
+        //ERA SELECTOR
+        JPanel sidebar = new JPanel();
+        sidebar.setLayout(new BoxLayout(sidebar, BoxLayout.Y_AXIS));
+        sidebar.setBackground(COLOR_BG_DARK);
+        sidebar.setPreferredSize(new Dimension(200, 0));
+        sidebar.setBorder(BorderFactory.createEmptyBorder(15, 10, 15, 10));
 
-        JLabel placeholder = new JLabel("<html><center>" +
-            "<span style='font-size:36px'>📜</span><br><br>" +
-            "<b style='font-size:16px'>Historical Timeline</b><br><br>" +
-            "<span style='color:gray'>Explore the evolution of Indian clothing across centuries.</span><br><br>" +
-            "<span style='color:#8B4513'>" + DataStore.getAllItems().size() + " items in the data store</span>" +
-            "</center></html>", JLabel.CENTER);
-        placeholder.setFont(FONT_BODY);
+        //main timeline
+        timelinePanel.setLayout(new BoxLayout(timelinePanel, BoxLayout.Y_AXIS));
+        timelinePanel.setBackground(COLOR_BG);
+        JScrollPane scrollPane = new JScrollPane(timelinePanel);
+        scrollPane.setBorder(null);
+        scrollPane.getVerticalScrollBar().setUnitIncrement(16);
 
-        JButton exploreBtn = createStyledButton("Explore " + DataStore.getAllItems().size() + " Items", COLOR_PRIMARY, COLOR_TEXT_LIGHT);
-        exploreBtn.addActionListener(e -> showItemList());
+        String[][] eras = service.getEras();
+        for (String[] era : eras) {
+            //sidebar navigation
+            JButton eraBtn = createStyledButton(era[0].split(" ")[0], COLOR_SECONDARY, COLOR_TEXT_LIGHT);
+            eraBtn.setMaximumSize(new Dimension(180, 40));
+            eraBtn.setAlignmentX(Component.CENTER_ALIGNMENT);
+            sidebar.add(eraBtn);
+            sidebar.add(Box.createRigidArea(new Dimension(0, 10)));
 
-        JPanel btnRow = new JPanel(new FlowLayout(FlowLayout.CENTER));
-        btnRow.setOpaque(false);
-        btnRow.add(exploreBtn);
+            //timeline card
+            JPanel eraCard = createEraCard(era);
+            timelinePanel.add(eraCard);
+            timelinePanel.add(Box.createRigidArea(new Dimension(0, 30)));
 
-        content.add(placeholder, BorderLayout.CENTER);
-        content.add(btnRow, BorderLayout.SOUTH);
-        add(content, BorderLayout.CENTER);
+            //jump
+            eraBtn.addActionListener(e -> {
+                Rectangle rect = eraCard.getBounds();
+                scrollPane.getViewport().scrollRectToVisible(rect);
+            });
+        }
+
+        add(sidebar, BorderLayout.WEST);
+        add(scrollPane, BorderLayout.CENTER);
     }
 
-    private void showItemList() {
-        List<ClothingItem> items = DataStore.getAllItems();
-        StringBuilder sb = new StringBuilder("All Clothing Items:\n\n");
-        for (ClothingItem item : items) {
-            sb.append(item.getImageIcon()).append(" ").append(item.getName())
-              .append(" — ").append(item.getRegion()).append("\n");
+    private JPanel createEraCard(String[] data) {
+        Color eraColor = Color.decode(data[3]);
+        JPanel card = createCard();
+        card.setLayout(new BorderLayout(15, 10));
+        card.setBorder(BorderFactory.createCompoundBorder(
+            BorderFactory.createMatteBorder(0, 5, 0, 0, eraColor),
+            BorderFactory.createEmptyBorder(10, 20, 10, 10)
+        ));
+        String html = String.format(
+            "<html><b style='font-size:16px; color:%s;'>%s</b><br/>" +
+            "<i style='color:gray;'>%s</i><br/><p style='width:450px;'>%s</p></html>",
+            data[3], data[0], data[1], data[2]
+        );
+        card.add(new JLabel(html), BorderLayout.CENTER);
+
+        //linked items row
+        JPanel itemsRow = new JPanel(new FlowLayout(FlowLayout.LEFT));
+        itemsRow.setOpaque(false);
+        //pass the era name
+        List<ClothingItem> matches = service.getItemsForEra(data[0]);
+        for (ClothingItem item : matches) {
+            itemsRow.add(new JLabel(item.getImageIcon() + " " + item.getName()));
         }
-        JTextArea area = new JTextArea(sb.toString());
-        area.setFont(FONT_BODY);
-        area.setEditable(false);
-        JOptionPane.showMessageDialog(this, new JScrollPane(area), "Historical Timeline", JOptionPane.PLAIN_MESSAGE);
+        card.add(itemsRow, BorderLayout.SOUTH);
+        return card;
     }
 }
