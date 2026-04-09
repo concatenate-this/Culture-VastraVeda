@@ -3,31 +3,13 @@ package vastraveda.features.feature4_calendar;
 import vastraveda.core.utils.BaseUI;
 import vastraveda.core.utils.Feature;
 import vastraveda.core.data.DataStore;
+import vastraveda.core.utils.FilterUtils;
 import vastraveda.core.models.ClothingItem;
 import javax.swing.*;
 import java.awt.*;
 import java.util.List;
 
-/**
- * ╔══════════════════════════════════════════════════════════════════╗
- * ║  FEATURE 4 — Festival Calendar                                     ║
- * ║  CONTRIBUTOR: Your Name (@github_handle)                         ║
- * ╠══════════════════════════════════════════════════════════════════╣
- * ║  📋 WHAT TO BUILD:                                              ║
- * ║  • Use JTabbedPane for 4 seasons (Spring/Summer/Autumn/Winter).║
- * ║  • Left tab → festival cards with name, month, region, short tip.║
- * ║  • Use FilterUtils.filterByOccasion("Festival") to pull ClothingItems.║
- * ║  • Hardcode festival data in Feature4Service.java.           ║
- * ║  • See README.md in this folder for full festival list + layout.║
- * ╠══════════════════════════════════════════════════════════════════╣
- * ║  📁 ONLY MODIFY THESE FILES IN THIS FOLDER:                     ║
- * ║     Feature4UI.java       ← Your Swing UI code here              ║
- * ║     Feature4Service.java  ← Your data/logic here                ║
- * ║     README.md               ← Full spec + layout diagram        ║
- * ╚══════════════════════════════════════════════════════════════════╝
- */
 public class Feature4UI extends BaseUI implements Feature {
-
     private final Feature4Service service = new Feature4Service();
 
     public Feature4UI() {
@@ -37,47 +19,83 @@ public class Feature4UI extends BaseUI implements Feature {
 
     @Override
     public void render() {
+        //entry point
         setVisible(true);
     }
 
     private void buildUI() {
         setLayout(new BorderLayout());
-        add(createHeader("🗓  Festival Calendar", "Discover clothing worn during Indian festivals across the year."), BorderLayout.NORTH);
+        //header
+        add(createHeader("🗓 Festival Calendar", "Traditional Indian attire for every season"), BorderLayout.NORTH);
 
-        JPanel content = new JPanel(new BorderLayout());
-        content.setBackground(COLOR_BG);
-        content.setBorder(BorderFactory.createEmptyBorder(20, 24, 20, 24));
+        //seasonal tabs
+        JTabbedPane seasonTabs = new JTabbedPane();
+        seasonTabs.setFont(new Font("SansSerif", Font.BOLD, 13));
+        seasonTabs.setBackground(COLOR_BG);
 
-        JLabel placeholder = new JLabel("<html><center>" +
-            "<span style='font-size:36px'>🗓</span><br><br>" +
-            "<b style='font-size:16px'>Festival Calendar</b><br><br>" +
-            "<span style='color:gray'>Discover clothing worn during Indian festivals across the year.</span><br><br>" +
-            "<span style='color:#8B4513'>" + DataStore.getAllItems().size() + " items in the data store</span>" +
-            "</center></html>", JLabel.CENTER);
-        placeholder.setFont(FONT_BODY);
+        //tabs for each season
+        seasonTabs.addTab("Spring", createSeasonPanel("Spring"));
+        seasonTabs.addTab("Summer", createSeasonPanel("Summer"));
+        seasonTabs.addTab("Autumn", createSeasonPanel("Autumn"));
+        seasonTabs.addTab("Winter", createSeasonPanel("Winter"));
 
-        JButton exploreBtn = createStyledButton("Explore " + DataStore.getAllItems().size() + " Items", COLOR_PRIMARY, COLOR_TEXT_LIGHT);
-        exploreBtn.addActionListener(e -> showItemList());
-
-        JPanel btnRow = new JPanel(new FlowLayout(FlowLayout.CENTER));
-        btnRow.setOpaque(false);
-        btnRow.add(exploreBtn);
-
-        content.add(placeholder, BorderLayout.CENTER);
-        content.add(btnRow, BorderLayout.SOUTH);
-        add(content, BorderLayout.CENTER);
+        add(seasonTabs, BorderLayout.CENTER);
     }
 
-    private void showItemList() {
-        List<ClothingItem> items = DataStore.getAllItems();
-        StringBuilder sb = new StringBuilder("All Clothing Items:\n\n");
-        for (ClothingItem item : items) {
-            sb.append(item.getImageIcon()).append(" ").append(item.getName())
-              .append(" — ").append(item.getRegion()).append("\n");
+    private JPanel createSeasonPanel(String season) {
+        JPanel container = new JPanel(new BorderLayout());
+        container.setBackground(COLOR_BG);
+
+        //festival entries
+        JPanel listPanel = new JPanel();
+        listPanel.setLayout(new BoxLayout(listPanel, BoxLayout.Y_AXIS));
+        listPanel.setBackground(COLOR_BG);
+        listPanel.setBorder(BorderFactory.createEmptyBorder(15, 15, 15, 15));
+
+        //fetch hardcoded data from Service
+        List<String[]> festivals = service.getFestivalsBySeason(season);
+        if (festivals.isEmpty()) {
+            listPanel.add(new JLabel("No major festivals documented for this season yet."));
+        } else {
+            for (String[] festival : festivals) {
+                listPanel.add(createFestivalCard(festival));
+                listPanel.add(Box.createRigidArea(new Dimension(0, 20)));
+            }
         }
-        JTextArea area = new JTextArea(sb.toString());
-        area.setFont(FONT_BODY);
-        area.setEditable(false);
-        JOptionPane.showMessageDialog(this, new JScrollPane(area), "Festival Calendar", JOptionPane.PLAIN_MESSAGE);
+
+        JScrollPane scroll = new JScrollPane(listPanel);
+        scroll.setBorder(null);
+        container.add(scroll, BorderLayout.CENTER);
+        return container;
+    }
+
+    private JPanel createFestivalCard(String[] data) {
+        //{Name, Month, Region, Description, Occasion, Season}
+        JPanel card = createCard();
+        card.setLayout(new BorderLayout(20, 10));
+        card.setMaximumSize(new Dimension(Integer.MAX_VALUE, 150));
+
+        //info
+        String labelText = String.format(
+            "<html><div style='padding:5px;'><b style='font-size:14px; color:#8B4513;'>%s</b> (%s)<br/>" +
+            "<i style='color:#D4A017;'>Region: %s</i><br/><p style='width:250px;'>%s</p></div></html>",
+            data[0], data[1], data[2], data[3]
+        );
+        card.add(new JLabel(labelText), BorderLayout.WEST);
+
+        //clothing
+        JPanel clothesPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT));
+        clothesPanel.setOpaque(false);
+        //filter existing DataStore items by the festival's region
+        List<ClothingItem> matches = FilterUtils.filterByRegion(data[2]);
+        for (int i = 0; i < Math.min(matches.size(), 3); i++) {
+            ClothingItem item = matches.get(i);
+            JLabel icon = new JLabel(item.getImageIcon());
+            icon.setToolTipText(item.getName() + " - " + item.getFabricType());
+            clothesPanel.add(icon);
+        }
+
+        card.add(clothesPanel, BorderLayout.CENTER);
+        return card;
     }
 }
